@@ -96,6 +96,36 @@ export async function getLanguages(
 	return (await gh(token, `/repos/${owner}/${repo}/languages`)).json();
 }
 
+export interface ContentEntry {
+	name: string;
+	path: string;
+	type: 'file' | 'dir' | 'symlink' | 'submodule';
+	size: number;
+	sha: string;
+	html_url: string | null;
+}
+
+export interface FileContent extends ContentEntry {
+	encoding: string;
+	content: string; // base64
+	download_url: string | null;
+}
+
+// Browse a path: returns an array for directories, a single object for files.
+export async function getContents(
+	token: string,
+	owner: string,
+	repo: string,
+	path = '',
+	ref?: string
+): Promise<ContentEntry[] | FileContent> {
+	const segs = path
+		? '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/')
+		: '';
+	const q = ref ? `?ref=${encodeURIComponent(ref)}` : '';
+	return (await gh(token, `/repos/${owner}/${repo}/contents${segs}${q}`)).json();
+}
+
 // Replace the repo's topic list.
 export async function setTopics(
 	token: string,

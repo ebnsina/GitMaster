@@ -679,7 +679,7 @@
 										<ul class="space-y-1.5">
 											{#each commits as c (c.sha)}
 												<li class="flex items-baseline gap-2 text-xs">
-													<a href={c.html_url} target="_blank" rel="noreferrer" class="font-mono text-[var(--lime-deep)] hover:underline">{c.sha.slice(0, 7)}</a>
+													<a href={c.html_url.replace('github.com', 'diffshub.com')} target="_blank" rel="noreferrer" title="View diff on DiffsHub" class="font-mono text-[var(--lime-deep)] hover:underline">{c.sha.slice(0, 7)}</a>
 													<span class="truncate">{c.commit.message.split('\n')[0]}</span>
 													{#if c.commit.author}
 														<span class="ml-auto shrink-0 text-[var(--muted)]">{rel(c.commit.author.date)}</span>

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { invalidateAll, goto } from '$app/navigation';
+	import { untrack } from 'svelte';
+	import type { ContentEntry } from '$lib/server/github';
 	import {
 		ArrowLeft,
 		ExternalLink,
@@ -21,7 +23,12 @@
 		Tag,
 		Boxes,
 		BookOpen,
-		Save
+		Save,
+		Folder,
+		File as FileIcon,
+		ChevronRight,
+		House,
+		X
 	} from '@lucide/svelte';
 
 	let { data } = $props();
@@ -179,6 +186,67 @@
 			.sort((a, b) => b[1] - a[1])
 			.map(([lang, bytes]) => ({ lang, pct: Math.round((bytes / langTotal) * 100) }))
 	);
+
+	// route GitHub commit/PR links through DiffsHub's fast diff viewer
+	function diffs(url: string) {
+		return url.replace('github.com', 'diffshub.com');
+	}
+
+	// ── file explorer (GitHub Contents API) ──
+	let path = $state('');
+	let fileRef = $state(data.repo.default_branch);
+	let entries = $state<ContentEntry[]>([]);
+	let explLoading = $state(false);
+	let fileView = $state<{ path: string; text: string; url: string | null; tooBig: boolean } | null>(null);
+
+	const crumbs = $derived(path ? path.split('/') : []);
+
+	function sortEntries(list: ContentEntry[]) {
+		return [...list].sort((a, b) =>
+			a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1
+		);
+	}
+
+	async function browse(p = '') {
+		fileView = null;
+		explLoading = true;
+		try {
+			const res = await fetch(`${base}/contents?path=${encodeURIComponent(p)}&ref=${encodeURIComponent(fileRef)}`);
+			if (!res.ok) return flash('Could not load folder');
+			const json = await res.json();
+			if (Array.isArray(json)) {
+				entries = sortEntries(json);
+				path = p;
+			}
+		} finally {
+			explLoading = false;
+		}
+	}
+
+	async function openEntry(e: ContentEntry) {
+		if (e.type === 'dir') return browse(e.path);
+		explLoading = true;
+		try {
+			const res = await fetch(`${base}/contents?path=${encodeURIComponent(e.path)}&ref=${encodeURIComponent(fileRef)}`);
+			if (!res.ok) return flash('Could not load file');
+			const f = await res.json();
+			if (f.content) {
+				const bytes = Uint8Array.from(atob(f.content.replace(/\n/g, '')), (c) => c.charCodeAt(0));
+				const text = new TextDecoder().decode(bytes);
+				fileView = { path: e.path, text, url: f.html_url, tooBig: false };
+			} else {
+				fileView = { path: e.path, text: '', url: e.html_url, tooBig: true };
+			}
+		} finally {
+			explLoading = false;
+		}
+	}
+
+	// load root on mount and whenever the branch changes (resets to root)
+	$effect(() => {
+		fileRef; // track
+		untrack(() => browse(''));
+	});
 </script>
 
 <svelte:head><title>{repo.full_name} · GitMaster</title></svelte:head>
@@ -253,8 +321,67 @@
 		</div>
 	{/if}
 
-	<!-- edit details -->
+	<!-- file explorer -->
 	<section class="card mt-5 p-4">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 class="flex items-center gap-1.5 text-sm font-bold"><Folder class="size-4" /> Files</h2>
+			<label class="flex items-center gap-1.5 text-xs text-[var(--muted)]">
+				<GitBranch class="size-3.5" />
+				<select bind:value={fileRef} class="field px-2 py-1 text-xs text-[var(--ink)]">
+					{#each data.branches as b (b.name)}<option value={b.name}>{b.name}</option>{/each}
+				</select>
+			</label>
+		</div>
+
+		<!-- breadcrumb -->
+		<div class="mt-3 flex flex-wrap items-center gap-1 text-sm">
+			<button onclick={() => browse('')} class="btn-ghost flex items-center gap-1 px-1.5 py-1" aria-label="Root"><House class="size-3.5" /></button>
+			{#each crumbs as seg, i (i)}
+				<ChevronRight class="size-3.5 text-[var(--muted)]" />
+				<button onclick={() => browse(crumbs.slice(0, i + 1).join('/'))} class="btn-ghost px-1.5 py-1 font-mono text-xs">{seg}</button>
+			{/each}
+		</div>
+
+		{#if fileView}
+			<!-- file viewer -->
+			<div class="mt-3 overflow-hidden rounded-[3px] border border-[var(--line)]">
+				<div class="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
+					<span class="truncate font-mono text-xs">{fileView.path}</span>
+					<div class="flex items-center gap-1">
+						{#if fileView.url}
+							<a href={fileView.url} target="_blank" rel="noreferrer" class="btn-ghost grid size-7 place-items-center" title="Open on GitHub"><ExternalLink class="size-3.5" /></a>
+						{/if}
+						<button onclick={() => (fileView = null)} class="btn-ghost grid size-7 place-items-center" aria-label="Close"><X class="size-3.5" /></button>
+					</div>
+				</div>
+				{#if fileView.tooBig}
+					<p class="p-4 text-sm text-[var(--muted)]">File too large to preview here — open it on GitHub.</p>
+				{:else}
+					<pre class="max-h-96 overflow-auto bg-[var(--surface)] p-3 font-mono text-xs leading-relaxed"><code>{fileView.text}</code></pre>
+				{/if}
+			</div>
+		{:else}
+			<!-- directory listing -->
+			<ul class="mt-3 divide-y divide-[var(--line)] {explLoading ? 'opacity-50' : ''}">
+				{#if path}
+					<li><button onclick={() => browse(crumbs.slice(0, -1).join('/'))} class="flex w-full items-center gap-2 py-1.5 text-sm text-[var(--muted)] hover:text-[var(--ink)]"><ArrowLeft class="size-3.5" /> ..</button></li>
+				{/if}
+				{#each entries as e (e.path)}
+					<li>
+						<button onclick={() => openEntry(e)} class="flex w-full items-center gap-2 py-1.5 text-left text-sm hover:text-[var(--lime-deep)]">
+							{#if e.type === 'dir'}<Folder class="size-4 text-[var(--lime-deep)]" />{:else}<FileIcon class="size-4 text-[var(--muted)]" />{/if}
+							<span class="truncate font-mono text-xs">{e.name}</span>
+						</button>
+					</li>
+				{:else}
+					<li class="py-3 text-sm text-[var(--muted)]">{explLoading ? 'Loading…' : 'Empty.'}</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<!-- edit details -->
+	<section class="card mt-4 p-4">
 		<h2 class="text-sm font-bold">Details</h2>
 		<div class="mt-3 grid gap-3">
 			<label class="text-xs text-[var(--muted)]">Name<input bind:value={name} class="field mt-1 w-full px-3 py-2 text-sm text-[var(--ink)]" /></label>
@@ -330,10 +457,11 @@
 
 		<section class="card p-4">
 			<h2 class="text-sm font-bold">Recent commits</h2>
+			<p class="mt-0.5 text-xs text-[var(--muted)]">Diffs open in DiffsHub</p>
 			<ul class="mt-3 space-y-1.5 text-sm">
 				{#each data.commits.slice(0, 12) as c (c.sha)}
 					<li class="flex items-baseline gap-2">
-						<a href={c.html_url} target="_blank" rel="noreferrer" class="font-mono text-xs text-[var(--lime-deep)] hover:underline">{c.sha.slice(0, 7)}</a>
+						<a href={diffs(c.html_url)} target="_blank" rel="noreferrer" title="View diff on DiffsHub" class="font-mono text-xs text-[var(--lime-deep)] hover:underline">{c.sha.slice(0, 7)}</a>
 						<span class="truncate text-xs">{c.commit.message.split('\n')[0]}</span>
 					</li>
 				{:else}
