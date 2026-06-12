@@ -1,42 +1,93 @@
-# sv
+# GitMaster
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A minimal GitHub control surface — the day-to-day repo actions GitHub buries
+seven clicks deep, on one screen. Sign in with GitHub, then list, search,
+inspect, and manage your repositories.
 
-## Creating a project
+Built with SvelteKit 2, Svelte 5 (runes), Tailwind CSS 4, and the GitHub REST API.
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Features
+
+- **GitHub OAuth** via a popup web flow — the access token is held server-side
+  in a session, never exposed to the browser.
+- **Repo index** — list owned repos (most-recently pushed first), filter, and
+  read latest commits inline.
+- **Repo details page** (`/repo/:owner/:name`) — stats, language breakdown,
+  clone URLs, edit name/description/homepage, topics, feature toggles
+  (issues/projects/wiki), default-branch select, branches, recent commits, and a
+  danger zone (visibility, archive, delete).
+- **Quick actions** from the list — commits, copy clone URL, edit, toggle
+  visibility, delete.
+- **Create repo** in a dialog (name, description, visibility, README init).
+- **Session relay** — a one-time link logs you in on another browser.
+- **True disconnect** — revokes the OAuth token at GitHub, not just a local logout.
+
+## Prerequisites
+
+- Node 18+ and [pnpm](https://pnpm.io)
+- A GitHub account
+
+## 1. Create a GitHub OAuth App
+
+Go to **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**
+(<https://github.com/settings/developers>) and set:
+
+| Field | Value |
+| --- | --- |
+| Application name | GitMaster (anything) |
+| Homepage URL | `http://localhost:5173` |
+| Authorization callback URL | `http://localhost:5173/auth/callback` |
+
+Create it, then copy the **Client ID** and generate a **Client Secret**.
+
+> The app requests the `repo`, `delete_repo`, and `read:user` scopes. The
+> `delete_repo` scope is required to delete repositories.
+
+## 2. Configure environment
 
 ```sh
-# create a new project
-npx sv create my-app
+cp .env.example .env
 ```
 
-To recreate this project with the same configuration:
+Fill in `.env`:
+
+```ini
+GITHUB_CLIENT_ID=your_client_id
+GITHUB_CLIENT_SECRET=your_client_secret
+ORIGIN=http://localhost:5173
+```
+
+`.env` is gitignored — never commit it.
+
+## 3. Install & run
 
 ```sh
-# recreate this project
-pnpm dlx sv@0.16.1 create --template minimal --types ts --add tailwindcss="plugins:typography,forms" --install pnpm gitmaster
+pnpm install
+pnpm dev
 ```
 
-## Developing
+Open <http://localhost:5173> and click **Sign in with GitHub**.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Scripts
 
-```sh
-npm run dev
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build` | Production build |
+| `pnpm preview` | Preview the production build |
+| `pnpm check` | Type-check (svelte-check) |
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
+## Deploying
 
-## Building
+Uses `@sveltejs/adapter-auto`, which detects common platforms (Vercel,
+Netlify, Cloudflare, …). For a specific target, swap in the matching
+[adapter](https://svelte.dev/docs/kit/adapters).
 
-To create a production version of your app:
+When deploying, update the OAuth App's **Homepage** and **callback URL** to your
+production origin (e.g. `https://your-app.com/auth/callback`) and set
+`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `ORIGIN` in the host's
+environment.
 
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+> **Note:** sessions are kept in-memory (single instance). For multi-instance or
+> serverless deployments, back the session and transfer stores in
+> `src/lib/server/session.ts` with a shared store such as Redis.
