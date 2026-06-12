@@ -253,12 +253,20 @@
 	}
 
 	// --- create repo ---
-	let showCreate = $state(false);
+	let createDialogEl = $state<HTMLDialogElement>();
 	let newName = $state('');
 	let newDesc = $state('');
 	let newPrivate = $state(true);
 	let newInit = $state(true);
 	let creating = $state(false);
+
+	function openCreate() {
+		newName = '';
+		newDesc = '';
+		newPrivate = true;
+		newInit = true;
+		createDialogEl?.showModal();
+	}
 
 	async function createRepo() {
 		const name = newName.trim();
@@ -277,9 +285,7 @@
 			});
 			if (res.ok) {
 				flash(`Created ${name}`);
-				showCreate = false;
-				newName = '';
-				newDesc = '';
+				createDialogEl?.close();
 				await invalidateAll();
 			} else {
 				const e = await res.json().catch(() => ({}));
@@ -327,7 +333,7 @@
 
 {#if toast}
 	<div
-		class="card fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 px-4 py-2.5 text-sm"
+		class="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm shadow-xl"
 	>
 		<span class="text-[var(--lime-deep)]">{@render icon('check')}</span>
 		{toast}
@@ -357,6 +363,51 @@
 			>
 				{confirmData.label}
 			</button>
+		</div>
+	</div>
+</dialog>
+
+<!-- create repo dialog -->
+<dialog bind:this={createDialogEl} class="confirm">
+	<div class="p-6">
+		<div class="flex items-center gap-2.5">
+			<span class="grid size-8 place-items-center rounded-full bg-[var(--lime)]/40 text-[var(--ink)]">
+				{@render icon('plus', 'size-4')}
+			</span>
+			<h2 class="font-bold">New repository</h2>
+		</div>
+
+		<div class="mt-4 flex flex-col gap-3">
+			<label class="text-xs text-[var(--muted)]">
+				Name
+				<input
+					bind:value={newName}
+					placeholder="repo-name"
+					onkeydown={(e) => e.key === 'Enter' && createRepo()}
+					class="field mt-1 w-full px-3 py-2 text-sm text-[var(--ink)]"
+				/>
+			</label>
+			<label class="text-xs text-[var(--muted)]">
+				Description (optional)
+				<input
+					bind:value={newDesc}
+					placeholder="What is it?"
+					class="field mt-1 w-full px-3 py-2 text-sm text-[var(--ink)]"
+				/>
+			</label>
+			<div class="mt-1 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
+				<label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={newPrivate} /> Private</label>
+				<label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={newInit} /> Init README</label>
+			</div>
+		</div>
+
+		<div class="mt-6 flex justify-end gap-2">
+			<button onclick={() => createDialogEl?.close()} class="btn-ghost px-3 py-1.5 text-sm">Cancel</button>
+			<button
+				onclick={createRepo}
+				disabled={creating || !newName.trim()}
+				class="btn-lime px-4 py-1.5 text-sm disabled:opacity-40">{creating ? 'Creating…' : 'Create'}</button
+			>
 		</div>
 	</div>
 </dialog>
@@ -477,15 +528,15 @@
 
 				<!-- controls -->
 				<div class="card space-y-2 p-3">
-					<button onclick={shareSession} class="btn flex w-full items-center justify-center gap-2 px-3 py-2 text-sm">
+					<button onclick={shareSession} class="btn flex w-full items-center gap-2.5 px-3 py-2 text-sm">
 						{@render icon('share')} Relay session
 					</button>
-					<button onclick={logout} class="btn-ghost flex w-full items-center justify-center gap-2 px-3 py-2 text-sm">
+					<button onclick={logout} class="btn-ghost flex w-full items-center gap-2.5 px-3 py-2 text-sm">
 						{@render icon('logout')} Logout
 					</button>
 					<button
 						onclick={disconnect}
-						class="btn-ghost flex w-full items-center justify-center gap-2 px-3 py-2 text-sm hover:!text-[var(--danger)]"
+						class="btn-ghost flex w-full items-center gap-2.5 px-3 py-2 text-sm hover:!text-[var(--danger)]"
 					>
 						{@render icon('power')} Disconnect
 					</button>
@@ -539,39 +590,12 @@
 								>
 							{/if}
 						</div>
-						<button onclick={() => (showCreate = !showCreate)} class="btn-lime flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm">
-							{@render icon(showCreate ? 'x' : 'plus')}
-							{showCreate ? 'Close' : 'New'}
+						<button onclick={openCreate} class="btn-lime flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm">
+							{@render icon('plus')}
+							New
 						</button>
 					</div>
 				</div>
-
-				{#if showCreate}
-					<div class="card mt-3 p-4">
-						<div class="flex flex-col gap-3 sm:flex-row sm:items-start">
-							<input
-								bind:value={newName}
-								placeholder="repo-name"
-								onkeydown={(e) => e.key === 'Enter' && createRepo()}
-								class="field w-full px-3 py-2 text-sm sm:max-w-[14rem]"
-							/>
-							<input
-								bind:value={newDesc}
-								placeholder="Description (optional)"
-								class="field w-full flex-1 px-3 py-2 text-sm"
-							/>
-						</div>
-						<div class="mt-3 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
-							<label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={newPrivate} /> Private</label>
-							<label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={newInit} /> Init README</label>
-							<button
-								onclick={createRepo}
-								disabled={creating || !newName.trim()}
-								class="btn-lime ml-auto px-4 py-2 text-sm disabled:opacity-40">{creating ? 'Creating…' : 'Create'}</button
-							>
-						</div>
-					</div>
-				{/if}
 
 				<!-- repo list -->
 				<ul class="mt-3 space-y-2.5">
@@ -605,10 +629,16 @@
 									{:else}
 										<div class="flex items-center gap-2">
 											<a
+												href="/repo/{repo.owner.login}/{repo.name}"
+												class="truncate font-medium hover:text-[var(--lime-deep)]">{repo.name}</a
+											>
+											<a
 												href={repo.html_url}
 												target="_blank"
 												rel="noreferrer"
-												class="truncate font-medium hover:text-[var(--lime-deep)]">{repo.name}</a
+												class="text-[var(--muted)] hover:text-[var(--lime-deep)]"
+												title="Open on GitHub"
+												aria-label="Open on GitHub">{@render icon('external', 'size-3.5')}</a
 											>
 											{#if repo.private}
 												<span class="chip flex items-center gap-1 px-1.5 py-0.5 text-[10px]">

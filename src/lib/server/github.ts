@@ -22,6 +22,33 @@ export interface Commit {
 	};
 }
 
+// Full repo object (superset of Repo) returned by GET /repos/{owner}/{repo}
+export interface RepoDetail extends Repo {
+	default_branch: string;
+	homepage: string | null;
+	archived: boolean;
+	fork: boolean;
+	forks_count: number;
+	watchers_count: number;
+	open_issues_count: number;
+	subscribers_count: number;
+	size: number;
+	has_issues: boolean;
+	has_wiki: boolean;
+	has_projects: boolean;
+	clone_url: string;
+	ssh_url: string;
+	topics: string[];
+	created_at: string;
+	updated_at: string;
+	license: { spdx_id: string; name: string } | null;
+}
+
+export interface Branch {
+	name: string;
+	protected: boolean;
+}
+
 async function gh(token: string, path: string, init?: RequestInit) {
 	const res = await fetch(API + path, {
 		...init,
@@ -47,6 +74,41 @@ export async function getUser(token: string) {
 export async function listRepos(token: string): Promise<Repo[]> {
 	const res = await gh(token, '/user/repos?affiliation=owner&sort=pushed&per_page=100');
 	return res.json();
+}
+
+export async function getRepo(token: string, owner: string, repo: string): Promise<RepoDetail> {
+	return (await gh(token, `/repos/${owner}/${repo}`)).json();
+}
+
+export async function listBranches(
+	token: string,
+	owner: string,
+	repo: string
+): Promise<Branch[]> {
+	return (await gh(token, `/repos/${owner}/${repo}/branches?per_page=100`)).json();
+}
+
+export async function getLanguages(
+	token: string,
+	owner: string,
+	repo: string
+): Promise<Record<string, number>> {
+	return (await gh(token, `/repos/${owner}/${repo}/languages`)).json();
+}
+
+// Replace the repo's topic list.
+export async function setTopics(
+	token: string,
+	owner: string,
+	repo: string,
+	names: string[]
+): Promise<string[]> {
+	const res = await gh(token, `/repos/${owner}/${repo}/topics`, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ names })
+	});
+	return (await res.json()).names;
 }
 
 export async function listCommits(
