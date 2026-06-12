@@ -1,0 +1,221 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+@theme {
+	--font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'Cascadia Code', ui-monospace, 'SF Mono', monospace;
+}
+
+:root {
+	color-scheme: dark;
+	/* token names kept stable; values re-skinned to blueprint + lime */
+	--bg: #0a0f1d; /* ink navy */
+	--surface: #0e1426; /* panel */
+	--surface-2: #131b30; /* inset */
+	--ink: #d7dde8; /* primary text */
+	--muted: #616d85;
+	--line: rgba(255, 255, 255, 0.1);
+	--line-strong: rgba(200, 240, 74, 0.42); /* lime corner ticks */
+	--lime: #c8f04a; /* electric lime */
+	--lime-deep: #bce84e; /* bright lime for links/meta on dark */
+	--danger: #ef8a93;
+}
+
+html,
+body {
+	background-color: var(--bg);
+	color: var(--ink);
+	font-family: var(--font-sans);
+	/* dotted measurement grid + faint major rules */
+	background-image:
+		radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+		linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+	background-size:
+		24px 24px,
+		120px 120px,
+		120px 120px;
+	background-position: -1px -1px;
+}
+
+::selection {
+	background: var(--lime);
+	color: #06101e;
+}
+
+/* headings use the bold display face */
+h1,
+h2,
+h3 {
+	font-family: var(--font-display);
+	letter-spacing: -0.02em;
+}
+
+/* ── blueprint panel: flat border + lime corner ticks ── */
+.card {
+	position: relative;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 3px;
+}
+/* lime corner brackets — hidden until hover on interactive cards */
+.card::before,
+.card::after {
+	content: '';
+	position: absolute;
+	width: 10px;
+	height: 10px;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.18s ease;
+}
+.card::before {
+	top: -1px;
+	left: -1px;
+	border-top: 1.5px solid var(--lime);
+	border-left: 1.5px solid var(--lime);
+}
+.card::after {
+	right: -1px;
+	bottom: -1px;
+	border-right: 1.5px solid var(--lime);
+	border-bottom: 1.5px solid var(--lime);
+}
+.card-i {
+	transition: transform 0.18s;
+}
+.card-i:hover {
+	transform: translateY(-1px);
+}
+/* hover reveals only the top-left + bottom-right lime brackets, not a full border */
+.card-i:hover::before,
+.card-i:hover::after {
+	opacity: 1;
+}
+
+/* ── buttons ── */
+.btn {
+	border: 1px solid var(--line-strong);
+	border-radius: 3px;
+	background: transparent;
+	color: var(--ink);
+	transition:
+		background 0.13s,
+		color 0.13s;
+}
+.btn:hover {
+	background: var(--surface-2);
+}
+.btn-lime {
+	border: 1px solid var(--lime);
+	border-radius: 3px;
+	background: var(--lime);
+	color: #06101e;
+	font-weight: 500;
+	transition:
+		filter 0.13s,
+		box-shadow 0.13s;
+}
+.btn-lime:hover {
+	filter: brightness(0.95);
+	box-shadow: 0 0 18px -4px rgba(200, 240, 74, 0.55);
+}
+.btn-ghost {
+	color: var(--muted);
+	border-radius: 3px;
+	transition:
+		color 0.12s,
+		background 0.12s;
+}
+.btn-ghost:hover {
+	color: var(--lime);
+	background: var(--surface-2);
+}
+
+/* ── form fields ── */
+.field {
+	background: rgba(0, 0, 0, 0.25);
+	border: 1px solid var(--line-strong);
+	border-radius: 3px;
+	color: var(--ink);
+	transition:
+		border-color 0.13s,
+		box-shadow 0.13s;
+}
+.field::placeholder {
+	color: var(--muted);
+}
+.field:focus {
+	outline: none;
+	border-color: var(--lime);
+	box-shadow: 0 0 0 3px rgba(200, 240, 74, 0.25);
+}
+
+/* ── chips & labels ── */
+.chip {
+	border: 1px solid var(--line-strong);
+	border-radius: 3px;
+	color: var(--muted);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+.eyebrow {
+	text-transform: uppercase;
+	letter-spacing: 0.18em;
+	color: var(--lime-deep);
+}
+
+/* ── top navigation loading bar ── */
+.loading-bar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 100;
+	height: 2px;
+	background: var(--lime);
+	box-shadow: 0 0 8px var(--lime);
+	animation: load-progress 1.4s ease-out forwards;
+}
+@keyframes load-progress {
+	0% {
+		width: 0;
+	}
+	40% {
+		width: 55%;
+	}
+	80% {
+		width: 82%;
+	}
+	100% {
+		width: 92%;
+	}
+}
+
+/* ── native confirm dialog ── */
+dialog.confirm {
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	height: fit-content;
+	width: min(26rem, calc(100vw - 2rem));
+	padding: 0;
+	color: var(--ink);
+	background: var(--surface);
+	border: 1px solid var(--line-strong);
+	border-radius: 4px;
+	font-family: var(--font-mono);
+}
+dialog.confirm::backdrop {
+	background: rgba(4, 8, 18, 0.72);
+	backdrop-filter: blur(2px);
+}
+dialog.confirm[open] {
+	animation: dlg-in 0.14s ease-out;
+}
+@keyframes dlg-in {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
